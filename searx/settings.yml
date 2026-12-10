@@ -123,6 +123,21 @@ valkey:
   # url: valkey://localhost:6379/0
   url: false
 
+bookmarks:
+  # Enable the "save search result" feature.  Logged in users can bookmark
+  # individual results (link + snapshot of title and summary), annotate them
+  # and browse the list by time or site.  Is overwritten by
+  # ${SEARXNG_BOOKMARKS_ENABLED}.
+  enabled: false
+  # Path of the SQLite database storing accounts and bookmarks.  Leave empty
+  # to use a database in the user's cache directory.  Is overwritten by
+  # ${SEARXNG_BOOKMARKS_DB}.
+  db_url: ""
+  # Maximum number of bookmarks a single user can save.
+  max_per_user: 10000
+  # Page size of the bookmark list.
+  page_size: 50
+
 ui:
   # Custom static path - leave it blank if you didn't change
   static_path: ""

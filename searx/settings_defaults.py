@@ -230,6 +230,17 @@ SCHEMA: dict[str, t.Any] = {
     'valkey': {
         'url': SettingsValue((None, False, str), False, 'SEARXNG_VALKEY_URL'),
     },
+    'bookmarks': {
+        # enable the "save search result" feature (login + bookmarks)
+        'enabled': SettingsValue(bool, False, 'SEARXNG_BOOKMARKS_ENABLED'),
+        # path of the SQLite database that stores accounts and bookmarks;
+        # when empty a database is created in the user's cache directory
+        'db_url': SettingsValue(str, '', 'SEARXNG_BOOKMARKS_DB'),
+        # maximum number of bookmarks a single user can save
+        'max_per_user': SettingsValue(int, 10000),
+        # page size of the bookmark list (max. items returned in one request)
+        'page_size': SettingsValue(int, 50),
+    },
     'ui': {
         'static_path': SettingsDirectoryValue(str, os.path.join(searx_dir, 'static')),
         'templates_path': SettingsDirectoryValue(str, os.path.join(searx_dir, 'templates')),

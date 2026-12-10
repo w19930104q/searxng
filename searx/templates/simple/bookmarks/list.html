@@ -1,0 +1,142 @@
+{%- set body_class = "page_with_header bookmarks_page" -%}
+{%- extends "simple/base.html" -%}
+{%- from 'simple/icons.html' import icon_big, icon_small -%}
+
+{%- block title -%}{{ _('Bookmarks') }} - {%- endblock -%}
+
+{%- block header -%}
+  <a href="{{ url_for('index') }}">{{- '' -}}
+    <img class="logo" src="{{ url_for('static', filename='img/searxng.png') }}" alt="SearXNG">{{- '' -}}
+  </a>{{- '' -}}
+{%- endblock -%}
+
+{%- block content -%}
+<div class="bookmarks-list"
+     data-api-base="{{ url_for('bookmarks.page') }}/api"
+     data-page-size="{{ page_size }}">
+
+  <div class="bookmarks-list-header">
+    <h1>{{ icon_big('save') }} {{ _('Bookmarks') }}</h1>
+    <div class="bookmarks-user">
+      <span>{{ _('Signed in as') }} <strong>{{ username }}</strong></span>
+      <form method="post" action="{{ url_for('bookmarks.logout') }}">
+        <button type="submit" class="bookmarks-btn bookmarks-btn-small">{{ _('Sign out') }}</button>
+      </form>
+    </div>
+  </div>
+
+  <nav class="bookmarks-filters" aria-label="{{ _('Bookmark filters') }}">
+    <span class="bookmarks-filter-group">
+      <a href="{{ url_for('bookmarks.page', sort='time', site=active_site or None) }}"
+         class="bookmarks-chip {% if sort == 'time' %}active{% endif %}">
+        {{ _('By time') }}
+      </a>
+      <a href="{{ url_for('bookmarks.page', sort='site', site=active_site or None) }}"
+         class="bookmarks-chip {% if sort == 'site' %}active{% endif %}">
+        {{ _('By site') }}
+      </a>
+    </span>
+    {% if sites %}
+    <span class="bookmarks-filter-group bookmarks-sites">
+      {% if active_site %}
+      <a href="{{ url_for('bookmarks.page', sort=sort) }}" class="bookmarks-chip">
+        {{ icon_small('close') }} {{ active_site }}
+      </a>
+      {% endif %}
+      {% for entry in sites %}
+        {% if entry.site != active_site %}
+        <a href="{{ url_for('bookmarks.page', sort=sort, site=entry.site) }}"
+           class="bookmarks-chip" title="{{ entry.site }}">
+          {{ entry.site }} <em>({{ entry.count }})</em>
+        </a>
+        {% endif %}
+      {% endfor %}
+    </span>
+    {% endif %}
+  </nav>
+
+  <p class="bookmarks-total">{{ ngettext('%(num)d bookmark', '%(num)d bookmarks', total) }}</p>
+
+  {% if bookmarks %}
+  <ul class="bookmark-items">
+    {% for bm in bookmarks %}
+    <li class="bookmark-item" data-bookmark-id="{{ bm.id }}">
+      <article class="result result-default">
+        <div class="result_inner">
+          <div class="url_header">
+            <div class="url_wrapper"><span class="url_o1"><span class="url_i1">{{ bm.site }}</span></span></div>
+          </div>
+          <h3><a href="{{ bm.url }}" rel="noreferrer"
+                 {% if results_on_new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}>
+            {{ bm.title or bm.url }}
+          </a></h3>
+          {% if bm.content %}
+          <p class="content bookmark-snapshot">{{ bm.content }}</p>
+          {% endif %}
+
+          <label class="bookmark-note-label">
+            <span>{{ _('Note') }}</span>
+            <textarea class="bookmark-note" rows="2" maxlength="2000"
+                      placeholder="{{ _('Add a note…') }}">{{ bm.note }}</textarea>
+          </label>
+          <div class="bookmark-meta">
+            <time datetime="{{ bm.created_at }}">{{ _('Saved on') }} {{ bm.created_at }}</time>
+            <span class="bookmark-actions">
+              <button type="button" class="bookmarks-btn bookmarks-btn-small bookmark-note-save">
+                {{ _('Save note') }}
+              </button>
+              <button type="button" class="bookmarks-btn bookmarks-btn-small bookmark-remove">
+                {{ icon_small('close') }} {{ _('Remove') }}
+              </button>
+            </span>
+          </div>
+        </div>
+      </article>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if total_pages > 1 %}
+  <nav class="bookmarks-pagination" aria-label="{{ _('Pagination') }}">
+    {% if page > 1 %}
+    <a class="bookmarks-btn bookmarks-btn-small"
+       href="{{ url_for('bookmarks.page', sort=sort, site=active_site or None, page=page-1) }}">
+      {{ _('Previous') }}
+    </a>
+    {% endif %}
+    <span class="bookmarks-page-info">{{ page }} / {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <a class="bookmarks-btn bookmarks-btn-small"
+       href="{{ url_for('bookmarks.page', sort=sort, site=active_site or None, page=page+1) }}">
+      {{ _('Next') }}
+    </a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <p class="bookmarks-empty">
+    {{ _('No bookmarks yet. Run a search and use the save button on a result.') }}
+  </p>
+  {% endif %}
+</div>
+{%- endblock -%}
+
+{%- block head -%}
+  {{ super() }}
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='bookmarks/bookmarks.css') }}"
+        type="text/css" media="screen">
+  <script>
+    window.BOOKMARK_I18N = {
+      save: {{ _('Save')|tojson }},
+      saved: {{ _('Saved')|tojson }},
+      sign_in: {{ _('Sign in to bookmark results')|tojson }},
+      error: {{ _('The bookmark could not be saved.')|tojson }},
+      removed: {{ _('Bookmark removed.')|tojson }}
+    };
+  </script>
+  <script type="module"
+          src="{{ url_for('static', filename='bookmarks/bookmarks.js') }}"
+          defer></script>
+{%- endblock -%}

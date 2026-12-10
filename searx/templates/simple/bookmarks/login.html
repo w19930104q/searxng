@@ -1,0 +1,67 @@
+{%- set body_class = "page_with_header bookmarks_page" -%}
+{%- extends "simple/base.html" -%}
+{%- from 'simple/icons.html' import icon_big -%}
+
+{%- block title -%}{{ _('Bookmarks') }} - {%- endblock -%}
+
+{%- block head -%}
+  {{ super() }}
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='bookmarks/bookmarks.css') }}"
+        type="text/css" media="screen">
+{%- endblock -%}
+
+{%- block header -%}
+  <a href="{{ url_for('index') }}">{{- '' -}}
+    <img class="logo" src="{{ url_for('static', filename='img/searxng.png') }}" alt="SearXNG">{{- '' -}}
+  </a>{{- '' -}}
+{%- endblock -%}
+
+{%- block content -%}
+<div class="bookmarks-auth">
+  <h1>{{ icon_big('save') }} {{ _('Bookmarks') }}</h1>
+  <p class="bookmarks-auth-intro">
+    {{ _('Sign in to save search results and browse them later. The saved title and summary are snapshots, so changes on the source site do not affect them.') }}
+  </p>
+
+  {% if login_error %}
+  <div class="dialog-error" role="alert">
+    <ul><li>{{ login_error }}</li></ul>
+  </div>
+  {% endif %}
+
+  <section class="bookmarks-form-wrapper">
+    <h2>{{ _('Sign in') }}</h2>
+    <form method="post" action="{{ url_for('bookmarks.login') }}" class="bookmarks-form">
+      <label>
+        <span>{{ _('Username') }}</span>
+        <input type="text" name="username" autocomplete="username" required
+               minlength="3" maxlength="64" autofocus>
+      </label>
+      <label>
+        <span>{{ _('Password') }}</span>
+        <input type="password" name="password" autocomplete="current-password" required
+               minlength="8" maxlength="256">
+      </label>
+      <button type="submit" class="bookmarks-btn">{{ _('Sign in') }}</button>
+    </form>
+  </section>
+
+  <section class="bookmarks-form-wrapper">
+    <h2>{{ _('Create an account') }}</h2>
+    <form method="post" action="{{ url_for('bookmarks.register') }}" class="bookmarks-form">
+      <label>
+        <span>{{ _('Username') }}</span>
+        <input type="text" name="username" autocomplete="username" required
+               minlength="3" maxlength="64">
+      </label>
+      <label>
+        <span>{{ _('Password') }}</span>
+        <input type="password" name="password" autocomplete="new-password" required
+               minlength="8" maxlength="256">
+      </label>
+      <button type="submit" class="bookmarks-btn">{{ _('Register') }}</button>
+    </form>
+  </section>
+</div>
+{%- endblock -%}

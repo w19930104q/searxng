@@ -61,6 +61,17 @@
 <div class="engines">
   {% for engine in result.engines %}<span>{{ engine }}</span>{% endfor %}
   {{ icon_small('ellipsis-vertical') + result_link(cache_url + result.url, _('cached'), "cache_link") }}
+  {%- if get_setting('bookmarks.enabled') and result.url -%}
+  <button type="button"
+          class="bookmark-toggle{% if bookmark_user %} is-authed{% endif %}"
+          data-bookmark-url="{{ result.url }}"
+          data-bookmark-title="{{ result.title|e }}"
+          data-bookmark-content="{{ result.content|e }}"
+          aria-pressed="false"
+          title="{{ _('Bookmark this result') }}">
+    {{ icon_small('save') }}<span class="bookmark-toggle-label">{{ _('Save') }}</span>
+  </button>
+  {%- endif -%}
 </div>{{- '' -}}
 <div class="break"></div>{{- '' -}}
 {%- endmacro -%}

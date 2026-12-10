@@ -22,6 +22,7 @@ Settings
    settings_preferences
    settings_redis
    settings_valkey
+   settings_bookmarks
    settings_outgoing
    settings_categories_as_tabs
    settings_plugins

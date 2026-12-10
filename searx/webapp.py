@@ -151,6 +151,12 @@ app.jinja_env.filters['group_engines_in_tab'] = group_engines_in_tab  # pylint: 
 app.secret_key = settings['server']['secret_key']
 
 
+@app.context_processor
+def inject_bookmark_context():
+    """Make the bookmark feature state available in every template."""
+    return {'bookmark_user': getattr(sxng_request, 'bookmark_user', None)}
+
+
 def get_locale():
     locale = localeselector()
     logger.debug("%s uses locale `%s`", urllib.parse.quote(sxng_request.url), locale)
@@ -538,6 +544,17 @@ def pre_request():
     for plugin in searx.plugins.STORAGE:
         if (plugin.id not in disabled_plugins) or plugin.id in allowed_plugins:
             sxng_request.user_plugins.append(plugin.id)
+
+    # logged in user of the bookmark feature (None when disabled or signed out)
+    sxng_request.bookmark_user = None  # pylint: disable=assigning-non-slot
+    if bookmarks_is_enabled():
+        # pylint: disable=import-outside-toplevel
+        from searx.bookmarks import auth as bookmark_auth
+        from searx.bookmarks import get_db as get_bookmark_db
+
+        _bookmark_user_id = bookmark_auth.parse_session(sxng_request.cookies.get(bookmark_auth.SESSION_COOKIE_NAME))
+        if _bookmark_user_id is not None:
+            sxng_request.bookmark_user = get_bookmark_db().get_account_by_id(_bookmark_user_id)
 
 
 @app.after_request
@@ -1010,6 +1027,13 @@ def preferences():
 
 
 app.add_url_rule('/favicon_proxy', methods=['GET'], endpoint="favicon_proxy", view_func=favicons.favicon_proxy)
+
+# bookmark ("save search result") feature, see searx.bookmarks
+from searx.bookmarks import is_enabled as bookmarks_is_enabled  # pylint: disable=wrong-import-position
+from searx.bookmarks import views as bookmark_views  # pylint: disable=wrong-import-position
+
+if bookmarks_is_enabled():
+    app.register_blueprint(bookmark_views.bp)
 
 
 @app.route('/image', methods=['GET'])

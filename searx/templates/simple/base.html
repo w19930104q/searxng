@@ -46,6 +46,9 @@
 
     <nav id="links_on_top">
       {%- from 'simple/icons.html' import icon_big -%}
+      {%- if get_setting('bookmarks.enabled') -%}
+        <a href="{{ url_for('bookmarks.page') }}" class="link_on_top_bookmarks">{{ icon_big('save') }}<span>{{ _('Bookmarks') }}</span></a>
+      {%- endif -%}
       {%- block linkto_about -%}
         <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">{{ icon_big('information-circle') }}<span>{{ _('About') }}</span></a>
       {%- endblock -%}

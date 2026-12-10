@@ -66,6 +66,10 @@ class SXNG_Request(flask.Request):
     """A list of :py:obj:`searx.results.Timing` of the engines, calculatid in
     and hold by :py:obj:`searx.results.ResultContainer.timings`."""
 
+    bookmark_user: dict[str, "typing.Any"] | None
+    """Account row of the user signed in to the bookmark feature, or ``None``
+    when the feature is disabled or nobody is signed in."""
+
     remote_addr: str
 
 
