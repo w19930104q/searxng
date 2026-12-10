@@ -1,0 +1,54 @@
+{% extends "simple/page_with_header.html" %}
+
+{% block title %}{{ _('Sign in') }} - {% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='themes/simple/search-history.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="history-auth" aria-labelledby="history-login-title">
+  <h1 id="history-login-title">{{ _('Search history') }}</h1>
+  <p class="history-auth-intro">
+    {{ _('Sign in to view and manage the search terms saved for this account.') }}
+  </p>
+
+  {% if login_error %}
+    <div class="dialog-error history-alert" role="alert">
+      <span>{{ login_error }}</span>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('search_history.login') }}" class="history-auth-form" autocomplete="on">
+    <input type="hidden" name="next" value="{{ next_url|e }}">
+
+    <label for="history-username">{{ _('Username') }}</label>
+    <input
+      id="history-username"
+      name="username"
+      type="text"
+      required
+      maxlength="64"
+      autocomplete="username"
+      value="{{ username|default('', true)|e }}"
+      autofocus
+    >
+
+    <label for="history-password">{{ _('Password') }}</label>
+    <input
+      id="history-password"
+      name="password"
+      type="password"
+      required
+      maxlength="128"
+      autocomplete="current-password"
+    >
+
+    <button class="button history-auth-submit" type="submit">{{ _('Sign in') }}</button>
+  </form>
+
+  <p class="history-auth-back">
+    <a href="{{ url_for('index') }}">{{ _('Back to search') }}</a>
+  </p>
+</section>
+{% endblock %}

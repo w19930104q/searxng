@@ -211,6 +211,12 @@ SCHEMA: dict[str, t.Any] = {
         'formats': SettingsValue(list, OUTPUT_FORMATS),
         'max_page': SettingsValue(int, 0),
     },
+    'search_history': {
+        'enabled': SettingsValue(bool, True, 'SEARXNG_SEARCH_HISTORY_ENABLED'),
+        'db_path': SettingsValue(str, '', 'SEARXNG_SEARCH_HISTORY_DB'),
+        'list_limit': SettingsValue(int, 5000),
+        'session_days': SettingsValue(int, 30),
+    },
     'server': {
         'port': SettingsValue((int, str), 8888, 'SEARXNG_PORT'),
         'bind_address': SettingsValue(str, '127.0.0.1', 'SEARXNG_BIND_ADDRESS'),

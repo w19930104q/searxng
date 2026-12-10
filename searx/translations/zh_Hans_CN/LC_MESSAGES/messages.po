@@ -2461,3 +2461,145 @@ msgstr "隐藏视频"
 
 #~ msgid "Select service used by DOI rewrite"
 #~ msgstr "选择 DOI 重写使用的服务"
+
+# Search history
+msgid "Search history"
+msgstr "搜索历史"
+
+msgid "Sign in"
+msgstr "登录"
+
+msgid "Sign in to view and manage the search terms saved for this account."
+msgstr "登录后即可查看和管理此账号保存的搜索词。"
+
+msgid "Username"
+msgstr "用户名"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Invalid username or password."
+msgstr "用户名或密码无效。"
+
+msgid "Back to search"
+msgstr "返回搜索"
+
+msgid "Only your search terms and their time are stored. IP addresses, user agents and other personal request data are not recorded."
+msgstr "仅保存搜索词及其时间；不会记录 IP 地址、用户代理或其他个人请求数据。"
+
+msgid "Signed in as"
+msgstr "当前登录"
+
+msgid "Sign out"
+msgstr "退出登录"
+
+msgid "History entry deleted."
+msgstr "已删除该历史记录。"
+
+msgid "All search history cleared."
+msgstr "已清空全部搜索历史。"
+
+msgid "Recording settings updated."
+msgstr "记录设置已更新。"
+
+msgid "Record new searches"
+msgstr "记录新搜索"
+
+msgid "Filter history"
+msgstr "筛选历史"
+
+msgid "Filter this list"
+msgstr "筛选此列表"
+
+msgid "Clear all"
+msgstr "全部清空"
+
+msgid "entries"
+msgstr "条"
+
+msgid "Recording is on. New searches will be added here."
+msgstr "记录已开启，新搜索将添加到这里。"
+
+msgid "Recording is off. New searches will not be saved."
+msgstr "记录已关闭，新搜索不会保存。"
+
+msgid "Delete history entry"
+msgstr "删除历史记录"
+
+msgid "Delete this entry"
+msgstr "删除此条"
+
+msgid "Search again:"
+msgstr "再次搜索："
+
+msgid "Number of repeated searches"
+msgstr "重复搜索次数"
+
+msgid "No search history yet"
+msgstr "暂无搜索历史"
+
+msgid "Run a search while signed in and it will appear here."
+msgstr "登录后执行搜索，记录会显示在这里。"
+
+msgid "Start searching"
+msgstr "开始搜索"
+
+msgid "No matching history entries."
+msgstr "没有匹配的历史记录。"
+
+msgid "Recording controls"
+msgstr "记录控制"
+
+msgid "Turn off and keep history"
+msgstr "关闭并保留历史"
+
+msgid "Turn off and clear history"
+msgstr "关闭并清空历史"
+
+msgid "Turn recording on"
+msgstr "开启记录"
+
+msgid "Old history after turning recording off"
+msgstr "关闭记录后的旧历史"
+
+msgid "Keep old history"
+msgstr "保留旧历史"
+
+msgid "Clear all old history"
+msgstr "清空全部旧历史"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Confirm"
+msgstr "确认"
+
+msgid "Could not delete the entry. Please try again."
+msgstr "删除条目失败，请重试。"
+
+msgid "Could not clear history. Please try again."
+msgstr "清空历史失败，请重试。"
+
+msgid "Could not update recording settings. Please try again."
+msgstr "更新记录设置失败，请重试。"
+
+msgid "Clear all search history?"
+msgstr "清空全部搜索历史？"
+
+msgid "This will permanently delete {count} saved entries for this account."
+msgstr "这将永久删除此账号的 {count} 条已保存记录。"
+
+msgid "Turn off search history?"
+msgstr "关闭搜索历史？"
+
+msgid "New searches will not be saved. Choose what to do with the existing history."
+msgstr "新搜索将不再保存。请选择如何处理已有历史。"
+
+msgid "Turn off"
+msgstr "关闭"
+
+msgid "No search history"
+msgstr "暂无搜索历史"
+
+msgid "Search history is disabled."
+msgstr "搜索历史已禁用。"

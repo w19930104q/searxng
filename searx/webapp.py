@@ -57,6 +57,7 @@ from searx import (
 from searx import infopage
 from searx import limiter
 from searx.botdetection import link_token, ProxyFix
+from searx import search_history
 
 from searx.data import ENGINE_DESCRIPTIONS
 from searx.result_types import Answer
@@ -149,6 +150,7 @@ app.jinja_env.lstrip_blocks = True
 app.jinja_env.add_extension('jinja2.ext.loopcontrols')  # pylint: disable=no-member
 app.jinja_env.filters['group_engines_in_tab'] = group_engines_in_tab  # pylint: disable=no-member
 app.secret_key = settings['server']['secret_key']
+search_history.register(app)
 
 
 def get_locale():
@@ -478,6 +480,9 @@ def render(template_name: str, **kwargs):
     return result
 
 
+search_history.set_renderer(render)
+
+
 @app.before_request
 def pre_request():
     sxng_request.start_time = default_timer()  # pylint: disable=assigning-non-slot
@@ -673,6 +678,10 @@ def search():
         search_query, raw_text_query, _, _, selected_locale = get_search_query_from_webapp(
             sxng_request.preferences, sxng_request.form
         )
+        try:
+            search_history.record_current_query(sxng_request.form.get('q', ''))
+        except Exception:  # pylint: disable=broad-except
+            logger.exception('failed to record search history')
         search_obj = searx.search.SearchWithPlugins(search_query, sxng_request, sxng_request.user_plugins)
         result_container = search_obj.search()
 

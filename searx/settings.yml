@@ -85,6 +85,20 @@ search:
   formats:
     - html
 
+# Per-login-user search history.  The feature stores normalized search terms
+# and ordering timestamps only; it does not store IP addresses, user agents or
+# other request metadata.  Users can disable recording and choose whether old
+# history is retained or deleted from the history page.
+search_history:
+  enabled: true
+  # Empty means: $SEARXNG_SEARCH_HISTORY_DB, then $SEARXNG_DATA_PATH, then the
+  # directory containing SEARXNG_SETTINGS_PATH, then the system temp directory.
+  db_path: ""
+  # Maximum number of newest entries returned by the history list API/page.
+  list_limit: 5000
+  # Signed login session lifetime in days.
+  session_days: 30
+
 server:
   # Is overwritten by ${SEARXNG_PORT} and ${SEARXNG_BIND_ADDRESS}
   port: 8888

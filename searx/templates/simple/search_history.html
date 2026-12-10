@@ -1,0 +1,185 @@
+{% extends "simple/page_with_header.html" %}
+{% from 'simple/icons.html' import icon_big %}
+
+{% block title %}{{ _('Search history') }} - {% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='themes/simple/search-history.css') }}">
+{% endblock %}
+
+{% block content %}
+<section
+  class="search-history-page"
+  data-history-page
+  data-root="{{ url_for('search_history.page') }}"
+  data-home-url="{{ url_for('index') }}"
+  data-recording="{{ 'on' if recording_enabled else 'off' }}"
+  aria-labelledby="history-title"
+>
+  <header class="history-header">
+    <div class="history-heading">
+      <h1 id="history-title">{{ _('Search history') }}</h1>
+      <p class="history-privacy">
+        {{ _('Only your search terms and their time are stored. IP addresses, user agents and other personal request data are not recorded.') }}
+      </p>
+    </div>
+    <form method="post" action="{{ url_for('search_history.logout') }}" class="history-logout-form">
+      <span class="history-account" title="{{ _('Signed in as') }}">{{ history_user.username|e }}</span>
+      <button class="button button-secondary" type="submit">{{ _('Sign out') }}</button>
+    </form>
+  </header>
+
+  {% if history_notice == 'deleted' %}
+    <div class="dialog-success history-alert" role="status">{{ _('History entry deleted.') }}</div>
+  {% elif history_notice == 'cleared' %}
+    <div class="dialog-success history-alert" role="status">{{ _('All search history cleared.') }}</div>
+  {% elif history_notice == 'settings_updated' %}
+    <div class="dialog-success history-alert" role="status">{{ _('Recording settings updated.') }}</div>
+  {% endif %}
+
+  <div class="history-toolbar">
+    <label class="history-switch" for="history-recording-toggle">
+      <input
+        id="history-recording-toggle"
+        type="checkbox"
+        data-history-toggle
+        {% if recording_enabled %}checked{% endif %}
+        aria-describedby="history-recording-state"
+      >
+      <span class="history-switch-track" aria-hidden="true"><span class="history-switch-thumb"></span></span>
+      <span class="history-switch-label">{{ _('Record new searches') }}</span>
+    </label>
+
+    <div class="history-toolbar-actions">
+      <label class="history-filter-field">
+        <span class="visually-hidden">{{ _('Filter history') }}</span>
+        <input
+          id="history-filter"
+          type="search"
+          data-history-filter
+          placeholder="{{ _('Filter this list') }}"
+          value="{{ history_filter|e }}"
+          autocomplete="off"
+        >
+      </label>
+      <form method="post" action="{{ url_for('search_history.form_clear') }}" data-history-clear-form>
+        <button class="button button-danger" id="history-clear-all" type="submit" data-history-clear>
+          {{ icon_big('close') }}<span>{{ _('Clear all') }}</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="history-status-row">
+    <p class="history-status" id="history-recording-state" data-history-state>
+      {% if recording_enabled %}
+        {{ _('Recording is on. New searches will be added here.') }}
+      {% else %}
+        {{ _('Recording is off. New searches will not be saved.') }}
+      {% endif %}
+    </p>
+    <p class="history-count-line">
+      <strong id="history-count" data-history-count>{{ history_total }}</strong>
+      <span>{{ _('entries') }}</span>
+    </p>
+  </div>
+
+  <div class="history-list-card">
+    <ul class="history-list" id="history-list">
+      {% for entry in entries %}
+        <li
+          class="history-item"
+          data-id="{{ entry.id }}"
+          data-query="{{ entry.query|e }}"
+        >
+          <a
+            class="history-query-link"
+            href="{{ url_for('search') }}?q={{ entry.query|urlencode }}"
+            title="{{ _('Search again:') }} {{ entry.query }}"
+          >
+            <span class="history-query-text">{{ entry.query }}</span>
+          </a>
+          <div class="history-item-meta">
+            <time
+              class="history-time"
+              datetime="{{ entry.last_seen_at_iso }}"
+              title="{{ entry.created_at_iso }}"
+            >{{ entry.last_seen_text }}</time>
+            {% if entry.search_count > 1 %}
+              <span class="history-repeat-badge" title="{{ _('Number of repeated searches') }}">{{ entry.search_count }}×</span>
+            {% endif %}
+          </div>
+          <form
+            class="history-delete-form"
+            method="post"
+            action="{{ url_for('search_history.form_delete_entry', entry_id=entry.id) }}"
+          >
+            <button
+              class="history-delete-button"
+              type="submit"
+              data-history-delete
+              aria-label="{{ _('Delete history entry') }}: {{ entry.query }}"
+              title="{{ _('Delete this entry') }}"
+            >
+              <svg viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+                <path d="M368 368 144 144M368 144 144 368" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48"/>
+              </svg>
+            </button>
+          </form>
+        </li>
+      {% else %}
+        <li class="history-empty" id="history-empty">
+          <span class="history-empty-icon">{{ icon_big('search') }}</span>
+          <h2>{{ _('No search history yet') }}</h2>
+          <p>{{ _('Run a search while signed in and it will appear here.') }}</p>
+          <a class="button" href="{{ url_for('index') }}">{{ _('Start searching') }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="history-filter-empty" id="history-filter-empty" hidden>{{ _('No matching history entries.') }}</p>
+  </div>
+
+  <noscript>
+    <section class="history-noscript">
+      <h2>{{ _('Recording controls') }}</h2>
+      <form method="post" action="{{ url_for('search_history.form_settings') }}">
+        {% if recording_enabled %}
+          <input type="hidden" name="enabled" value="0">
+          <button class="button" type="submit" name="clear_history" value="0">{{ _('Turn off and keep history') }}</button>
+          <button class="button button-danger" type="submit" name="clear_history" value="1">{{ _('Turn off and clear history') }}</button>
+        {% else %}
+          <input type="hidden" name="enabled" value="1">
+          <button class="button" type="submit">{{ _('Turn recording on') }}</button>
+        {% endif %}
+      </form>
+    </section>
+  </noscript>
+
+  <div class="history-modal-backdrop" id="history-modal-backdrop" hidden>
+    <div class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title" aria-describedby="history-modal-message">
+      <h2 id="history-modal-title"></h2>
+      <p id="history-modal-message"></p>
+      <fieldset class="history-disable-choices" id="history-disable-choices" hidden>
+        <legend class="visually-hidden">{{ _('Old history after turning recording off') }}</legend>
+        <label>
+          <input type="radio" name="history-disable-choice" value="keep" checked>
+          <span>{{ _('Keep old history') }}</span>
+        </label>
+        <label>
+          <input type="radio" name="history-disable-choice" value="clear">
+          <span>{{ _('Clear all old history') }}</span>
+        </label>
+      </fieldset>
+      <p class="history-modal-error" id="history-modal-error" role="alert" hidden></p>
+      <div class="history-modal-actions">
+        <button class="button button-secondary" type="button" id="history-modal-cancel">{{ _('Cancel') }}</button>
+        <button class="button button-danger" type="button" id="history-modal-confirm">{{ _('Confirm') }}</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="history-global-status" id="history-global-status" role="status" aria-live="polite" hidden></p>
+</section>
+<script type="application/json" id="history-i18n">{{ history_i18n|tojson }}</script>
+<script src="{{ url_for('static', filename='themes/simple/search-history.js') }}" defer></script>
+{% endblock %}
