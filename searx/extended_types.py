@@ -48,6 +48,10 @@ class SXNG_Request(flask.Request):
     preferences: "searx.preferences.Preferences"
     """The preferences of the request."""
 
+    account: str | None
+    """User name of the logged in account, ``None`` for anonymous requests
+    (see :py:obj:`searx.accounts`)."""
+
     errors: list[str]
     """A list of errors (translated text) added by :py:obj:`searx.webapp` in
     case of errors."""

@@ -94,6 +94,7 @@ from searx.preferences import (
     ClientPref,
     ValidationException,
 )
+import searx.accounts
 import searx.answerers
 import searx.plugins
 
@@ -446,6 +447,8 @@ def render(template_name: str, **kwargs):
     kwargs['enable_metrics'] = get_setting('general.enable_metrics')
     kwargs['get_setting'] = get_setting
     kwargs['get_pretty_url'] = get_pretty_url
+    kwargs['accounts_enabled'] = searx.accounts.is_enabled()
+    kwargs['account'] = sxng_request.account
 
     # values from settings: donation_url
     donation_url = get_setting('general.donation_url')
@@ -500,6 +503,10 @@ def pre_request():
     except Exception as e:  # pylint: disable=broad-except
         logger.exception(e, exc_info=True)
         sxng_request.errors.append(gettext('Invalid settings, please edit your preferences'))
+
+    # logged in accounts: restore the server-side stored preferences, they
+    # take precedence over the (device local) cookie preferences
+    restore_account_preferences(preferences)
 
     # merge GET, POST vars
     # HINT request.form is of type werkzeug.datastructures.ImmutableMultiDict
@@ -878,6 +885,55 @@ def autocompleter():
     return Response(suggestions, mimetype=mimetype)
 
 
+def restore_account_preferences(prefs_obj: Preferences):
+    """Restore the server-side preferences of a logged in account.
+
+    Sets ``sxng_request.account`` (``None`` for anonymous requests) and, if
+    the account has stored preferences, applies them on top of the device
+    local cookie preferences.
+    """
+    sxng_request.account = None  # pylint: disable=assigning-non-slot
+    if not searx.accounts.is_enabled():
+        return
+    session_token = sxng_request.cookies.get(searx.accounts.SESSION_COOKIE, '')
+    if not session_token:
+        return
+    try:
+        username = searx.accounts.get_db().get_session_user(session_token)
+    except Exception as e:  # pylint: disable=broad-except
+        logger.exception(e, exc_info=True)
+        return
+    if not username:
+        return
+    sxng_request.account = username  # pylint: disable=assigning-non-slot
+    prefs_blob = searx.accounts.get_db().load_preferences(username)
+    if prefs_blob:
+        try:
+            prefs_obj.parse_encoded_data(prefs_blob)
+        except Exception as e:  # pylint: disable=broad-except
+            logger.exception(e, exc_info=True)
+            sxng_request.errors.append(gettext('Invalid settings, please edit your preferences'))
+
+
+def save_preferences(resp: flask.Response) -> flask.Response:
+    """Save the preferences of the current request.
+
+    Preferences are always stored in cookies (device local).  If the request
+    comes from a logged in account, they are additionally stored server-side,
+    so they are restored on any other device the user logs in from.  The
+    server-side save is one atomic write: when two sessions save concurrently,
+    the last save wins.
+    """
+    resp = sxng_request.preferences.save(resp)
+    if sxng_request.account:
+        try:
+            searx.accounts.get_db().save_preferences(sxng_request.account, sxng_request.preferences.get_as_url_params())
+        except Exception as e:  # pylint: disable=broad-except
+            logger.exception(e, exc_info=True)
+            sxng_request.errors.append(gettext('Could not save preferences to your account'))
+    return resp
+
+
 @app.route('/preferences', methods=['GET', 'POST'])
 def preferences():
     """Render preferences page && save user preferences"""
@@ -891,7 +947,7 @@ def preferences():
         # shown in the settings page, but they're not applied unless the user presses 'save'
         if sxng_request.args.get('preferences_preview_only') != 'true':
             resp = make_response(redirect(url_for('index', _external=True)))
-            return sxng_request.preferences.save(resp)
+            return save_preferences(resp)
 
     # save preferences
     if sxng_request.method == 'POST':
@@ -901,7 +957,7 @@ def preferences():
         except ValidationException:
             sxng_request.errors.append(gettext('Invalid settings, please edit your preferences'))
             return resp
-        return sxng_request.preferences.save(resp)
+        return save_preferences(resp)
 
     # render preferences
     image_proxy = sxng_request.preferences.get_value('image_proxy')  # pylint: disable=redefined-outer-name
@@ -1006,6 +1062,128 @@ def preferences():
         locked_preferences = get_setting("preferences").lock,
         doi_resolvers = get_setting("doi_resolvers", {}),
         # fmt: on
+    )
+
+
+def _accounts_enabled_or_404():
+    if not searx.accounts.is_enabled():
+        flask.abort(404)
+
+
+def _set_session_cookie(resp: flask.Response, token: str):
+    resp.set_cookie(
+        searx.accounts.SESSION_COOKIE,
+        token,
+        max_age=searx.accounts.AccountDB.SESSION_MAX_AGE,
+        httponly=True,
+        samesite='Lax',
+        secure=bool(get_setting('server.base_url') and str(get_setting('server.base_url')).startswith('https')),
+    )
+
+
+def _client_ip() -> str:
+    return sxng_request.headers.get('X-Forwarded-For', sxng_request.remote_addr or '').split(',')[0].strip()
+
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    """Register a new account (only when accounts are enabled)."""
+    _accounts_enabled_or_404()
+    form_error = None
+    if sxng_request.method == 'POST':
+        username = sxng_request.form.get('username', '').strip()
+        password = sxng_request.form.get('password', '')
+        password2 = sxng_request.form.get('password2', '')
+        try:
+            if password != password2:
+                raise searx.accounts.AccountError(gettext('Passwords do not match'))
+            searx.accounts.get_db().create_user(username, password)
+        except searx.accounts.UsernameInvalidError:
+            form_error = gettext('Invalid user name: 3-32 characters (letters, digits, "_", ".", "-")')
+        except searx.accounts.PasswordTooWeakError:
+            form_error = gettext('Password is too short (at least %s characters)') % searx.accounts.MIN_PASSWORD_LEN
+        except searx.accounts.UserExistsError:
+            form_error = gettext('This user name is already taken')
+        except searx.accounts.AccountError as e:
+            form_error = str(e)
+        else:
+            token = searx.accounts.get_db().create_session(username)
+            resp = make_response(redirect(url_for('index', _external=True)))
+            _set_session_cookie(resp, token)
+            logger.info("account registered: %s", username)
+            return resp
+    return render('account_register.html', form_error=form_error)
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """Log in to an account (only when accounts are enabled)."""
+    _accounts_enabled_or_404()
+    form_error = None
+    if sxng_request.method == 'POST':
+        username = sxng_request.form.get('username', '').strip()
+        password = sxng_request.form.get('password', '')
+        try:
+            token = searx.accounts.get_db().login(username, password, _client_ip())
+        except searx.accounts.RateLimitError:
+            form_error = gettext('Too many failed attempts, please try again later')
+        except searx.accounts.AuthError:
+            form_error = gettext('Invalid user name or password')
+        else:
+            resp = make_response(redirect(url_for('index', _external=True)))
+            _set_session_cookie(resp, token)
+            return resp
+    return render('account_login.html', form_error=form_error)
+
+
+@app.route('/logout', methods=['GET', 'POST'])
+def logout():
+    """Log out the current session."""
+    _accounts_enabled_or_404()
+    token = sxng_request.cookies.get(searx.accounts.SESSION_COOKIE, '')
+    if token:
+        try:
+            searx.accounts.get_db().delete_session(token)
+        except Exception as e:  # pylint: disable=broad-except
+            logger.exception(e, exc_info=True)
+    resp = make_response(redirect(url_for('index', _external=True)))
+    resp.delete_cookie(searx.accounts.SESSION_COOKIE)
+    return resp
+
+
+@app.route('/account', methods=['GET', 'POST'])
+def account():
+    """Account page: change password (invalidates all other sessions)."""
+    _accounts_enabled_or_404()
+    if not sxng_request.account:
+        return redirect(url_for('login', _external=True))
+    form_error = None
+    form_success = None
+    if sxng_request.method == 'POST':
+        old_password = sxng_request.form.get('old_password', '')
+        new_password = sxng_request.form.get('password', '')
+        new_password2 = sxng_request.form.get('password2', '')
+        try:
+            if new_password != new_password2:
+                raise searx.accounts.AccountError(gettext('Passwords do not match'))
+            # change_password invalidates *all* existing sessions of the
+            # account; a fresh session is issued for the current request below
+            searx.accounts.get_db().change_password(sxng_request.account, old_password, new_password)
+        except searx.accounts.PasswordTooWeakError:
+            form_error = gettext('Password is too short (at least %s characters)') % searx.accounts.MIN_PASSWORD_LEN
+        except searx.accounts.AuthError:
+            form_error = gettext('Invalid user name or password')
+        except searx.accounts.AccountError as e:
+            form_error = str(e)
+        else:
+            token = searx.accounts.get_db().create_session(sxng_request.account)
+            resp = make_response(redirect(url_for('account', _external=True)))
+            _set_session_cookie(resp, token)
+            return resp
+    return render(
+        'account.html',
+        form_error=form_error,
+        form_success=form_success,
     )
 
 

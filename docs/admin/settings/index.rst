@@ -18,6 +18,7 @@ Settings
    settings_general
    settings_search
    settings_server
+   settings_accounts
    settings_ui
    settings_preferences
    settings_redis

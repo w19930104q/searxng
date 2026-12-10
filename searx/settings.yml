@@ -117,6 +117,16 @@ server:
     X-Robots-Tag: noindex, nofollow
     Referrer-Policy: no-referrer
 
+# User accounts: when enabled, users can register and log in.  The search
+# preferences of logged in users (enabled engines, language, theme, safe
+# search, ...) are stored server-side and restored on any device.  Anonymous
+# visitors are not affected and keep using cookie based preferences.
+#
+# accounts:
+#   enable: false  # Is overwritten by ${SEARXNG_ACCOUNTS_ENABLE}
+#   # SQLite DB for the accounts.  Defaults to ${TMPDIR}/sxng_accounts.db
+#   db_url: ""  # Is overwritten by ${SEARXNG_ACCOUNTS_DB_URL} e.g. "/etc/searxng/accounts.db"
+
 valkey:
   # URL to connect valkey database. Is overwritten by ${SEARXNG_VALKEY_URL}.
   # https://docs.searxng.org/admin/settings/settings_valkey.html#settings-valkey

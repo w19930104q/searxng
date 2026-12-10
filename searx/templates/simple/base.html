@@ -61,6 +61,15 @@
           <a href="{{ url_for('preferences') }}" class="link_on_top_preferences">{{ icon_big('settings') }}<span>{{ _('Preferences') }}</span></a>
         {%- endif -%}
       {%- endblock -%}
+      {%- block linkto_account -%}
+        {%- if accounts_enabled -%}
+          {%- if account -%}
+            <a href="{{ url_for('account') }}" class="link_on_top_account">{{ icon_big('people') }}<span>{{ account }}</span></a>
+          {%- else -%}
+            <a href="{{ url_for('login') }}" class="link_on_top_account">{{ icon_big('people') }}<span>{{ _('Sign in') }}</span></a>
+          {%- endif -%}
+        {%- endif -%}
+      {%- endblock -%}
     </nav>
     {% block header %}
     {% endblock %}

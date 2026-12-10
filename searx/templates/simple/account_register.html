@@ -1,0 +1,26 @@
+{% extends "simple/page_with_header.html" %}
+{% block title %}{{ _('Register') }} - {% endblock %}
+{% block content %}
+<h1>{{ _('Register') }}</h1>
+<p>{{ _('With an account, your preferences (engines, language, theme, safe search) are stored on this server and restored on any device you sign in from.') }}</p>
+{% if form_error %}
+<div class="dialog-error" role="alert"><p>{{ form_error }}</p></div>
+{% endif %}
+<form method="post" action="{{ url_for('register') }}" class="account-form">
+  <fieldset>
+    <label for="username">{{ _('User name') }}</label>
+    <input type="text" name="username" id="username" required autocomplete="username" maxlength="32"
+           pattern="[A-Za-z0-9_.\-]{3,32}" title="{{ _('3-32 characters (letters, digits, _, ., -)') }}">
+  </fieldset>
+  <fieldset>
+    <label for="password">{{ _('Password') }}</label>
+    <input type="password" name="password" id="password" required autocomplete="new-password" minlength="8">
+  </fieldset>
+  <fieldset>
+    <label for="password2">{{ _('Repeat password') }}</label>
+    <input type="password" name="password2" id="password2" required autocomplete="new-password" minlength="8">
+  </fieldset>
+  <input type="submit" value="{{ _('Register') }}">
+</form>
+<p>{{ _('Already have an account?') }} <a href="{{ url_for('login') }}">{{ _('Sign in') }}</a></p>
+{% endblock %}

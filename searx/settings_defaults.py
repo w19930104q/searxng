@@ -223,6 +223,10 @@ SCHEMA: dict[str, t.Any] = {
         'method': SettingsValue(('POST', 'GET'), 'GET', 'SEARXNG_METHOD'),
         'default_http_headers': SettingsValue(dict, {}),
     },
+    'accounts': {
+        'enable': SettingsValue(bool, False, 'SEARXNG_ACCOUNTS_ENABLE'),
+        'db_url': SettingsValue(str, '', 'SEARXNG_ACCOUNTS_DB_URL'),
+    },
     # redis is deprecated ..
     'redis': {
         'url': SettingsValue((None, False, str), False, 'SEARXNG_REDIS_URL'),
