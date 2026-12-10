@@ -17,6 +17,27 @@ general:
   # open_metrics: <password>
   open_metrics: ''
 
+# Privacy-preserving administrator analytics.
+# Query text is never stored.  The database keeps masked labels, a keyed
+# aggregate query identifier and per-engine timing/counter rows.
+analytics:
+  enabled: true
+  # Empty uses /var/cache/searxng/searxng_analytics.db when writable,
+  # otherwise /tmp/searxng_analytics.db.  Override with SEARXNG_ANALYTICS_DB.
+  db_path: ""
+  # Delete raw and daily analytics rows older than this many days.
+  retention_days: 30
+  # In-memory writer queue.  Search requests never write to SQLite directly.
+  queue_size: 10000
+  batch_size: 100
+  flush_interval_seconds: 0.25
+  # Password for /admin/analytics.  When empty, server.secret_key is used as
+  # the HTTP Basic/Bearer/admin_token password.  Change it on public instances.
+  admin_token: ""
+  # HMAC key for grouping identical anonymized queries.  Empty uses
+  # server.secret_key.  Changing it splits aggregate query groups.
+  digest_key: ""
+
 brand:
   docs_url: https://docs.searxng.org/
   public_instances: https://searx.space

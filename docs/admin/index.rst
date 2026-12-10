@@ -18,6 +18,7 @@ Administrator documentation
    answer-captcha
    searx.favicons
    searx.limiter
+   analytics
    api
    architecture
    plugins

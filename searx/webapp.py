@@ -8,11 +8,13 @@ import json
 import os
 import sys
 import base64
+import hmac
 
 from timeit import default_timer
 from html import escape
 from io import StringIO
 import typing
+from datetime import date
 
 import urllib
 import urllib.parse
@@ -55,6 +57,7 @@ from searx import (
 )
 
 from searx import infopage
+from searx import analytics
 from searx import limiter
 from searx.botdetection import link_token, ProxyFix
 
@@ -572,6 +575,13 @@ def post_request(response: flask.Response):
     return response
 
 
+@app.after_request
+def admin_analytics_no_store(response: flask.Response):
+    if sxng_request.path.startswith('/admin/analytics'):
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 def index_error(output_format: str, error_message: str):
     if output_format == 'json':
         return Response(json.dumps({'error': error_message}), mimetype='application/json')
@@ -598,6 +608,142 @@ def index_error(output_format: str, error_message: str):
         selected_categories=get_selected_categories(sxng_request.preferences, sxng_request.form),
         # fmt: on
     )
+
+
+ADMIN_ANALYTICS_PAGE_SIZE = 20
+
+
+def _admin_analytics_authorized() -> bool:
+    """Check the shared administrator token used by the analytics pages."""
+
+    service = analytics.get_analytics()
+    expected_token = service.config.admin_token or str(get_setting('server.secret_key') or '')
+    provided_token = ''
+
+    auth = sxng_request.authorization
+    if auth is not None and auth.type == 'basic':
+        provided_token = auth.password or ''
+    else:
+        authorization = sxng_request.headers.get('Authorization', '')
+        if authorization.startswith('Bearer '):
+            provided_token = authorization[7:].strip()
+
+    if not provided_token:
+        provided_token = sxng_request.headers.get('X-Admin-Token', '')
+    if not provided_token:
+        provided_token = str(sxng_request.args.get('admin_token', '') or '')
+
+    return bool(expected_token) and hmac.compare_digest(str(provided_token), expected_token)
+
+
+def _admin_analytics_unauthorized() -> Response:
+    response = Response(
+        'Administrator analytics requires analytics.admin_token or server.secret_key.',
+        status=401,
+        mimetype='text/plain',
+    )
+    response.headers['WWW-Authenticate'] = 'Basic realm="SearXNG administrator analytics"'
+    return response
+
+
+def _analytics_date_range():
+    retention_days = int(get_setting('analytics.retention_days', 30))
+    return analytics.parse_date_range(
+        sxng_request.args.get('start'),
+        sxng_request.args.get('end'),
+        retention_days,
+    )
+
+
+def _record_search_analytics(  # pylint: disable=too-many-locals,too-many-branches
+    *,
+    query: str | None = None,
+    search_query: typing.Any = None,
+    result_container: typing.Any = None,
+    started_at: float | None = None,
+    status: str = 'success',
+    http_status: int = 200,
+    error_type: str | None = None,
+    output_format: str = 'html',
+) -> None:
+    """Best-effort, non-blocking analytics hand-off for one /search request."""
+
+    try:
+        engine_observations: list[analytics.EngineObservation] = []
+        timed_engines: set[str] = set()
+        result_count = 0
+        engine_result_counts: dict[str, int] = {}
+
+        if result_container is not None:
+            get_ordered_results = getattr(result_container, 'get_ordered_results', None)
+            ordered_results = get_ordered_results() if callable(get_ordered_results) else []
+            result_count = len(ordered_results)
+            for result in ordered_results:
+                result_engines = getattr(result, 'engines', None)
+                if not result_engines:
+                    single_engine = getattr(result, 'engine', '')
+                    result_engines = [single_engine] if single_engine else []
+                for result_engine in result_engines:
+                    engine_name = str(result_engine or '')
+                    if engine_name:
+                        engine_result_counts[engine_name] = engine_result_counts.get(engine_name, 0) + 1
+
+            get_timings = getattr(result_container, 'get_timings', None)
+            if callable(get_timings):
+                for timing in get_timings():
+                    engine_name = getattr(timing, 'engine', '') or getattr(timing, 'engine_name', '')
+                    if not engine_name:
+                        continue
+                    timed_engines.add(engine_name)
+                    engine_observations.append(
+                        analytics.EngineObservation(
+                            engine=engine_name,
+                            duration_ms=float(getattr(timing, 'total', 0.0) or 0.0) * 1000,
+                            http_duration_ms=float(getattr(timing, 'load', 0.0) or 0.0) * 1000,
+                            success=True,
+                            result_count=engine_result_counts.get(engine_name, 0),
+                        )
+                    )
+
+            for unresponsive in getattr(result_container, 'unresponsive_engines', set()) or set():
+                engine_name = getattr(unresponsive, 'engine', '')
+                if not engine_name or getattr(unresponsive, 'suspended', False) or engine_name in timed_engines:
+                    continue
+                engine_observations.append(
+                    analytics.EngineObservation(
+                        engine=engine_name,
+                        success=False,
+                        error_type=getattr(unresponsive, 'error_type', None),
+                    )
+                )
+
+        if query is None:
+            query = sxng_request.form.get('q', '')
+
+        query_categories = ''
+        query_language = ''
+        query_page = 1
+        if search_query is not None:
+            query_categories = ','.join(getattr(search_query, 'categories', []) or [])
+            query_language = str(getattr(search_query, 'lang', '') or '')
+            query_page = int(getattr(search_query, 'pageno', 1) or 1)
+
+        duration_ms = (default_timer() - started_at) * 1000 if started_at is not None else 0.0
+        analytics.get_analytics().record_search(
+            query,
+            engines=engine_observations,
+            status=status,
+            duration_ms=duration_ms,
+            output_format=output_format,
+            language=query_language,
+            categories=query_categories,
+            page=query_page,
+            http_status=http_status,
+            error_type=error_type,
+            result_count=result_count,
+        )
+    except Exception:  # pylint: disable=broad-except
+        logger.exception('failed to enqueue search analytics')
 
 
 @app.route('/', methods=['GET', 'POST'])
@@ -669,18 +815,42 @@ def search():
     search_query = None
     raw_text_query = None
     result_container = None
+    analytics_started_at = default_timer()
     try:
         search_query, raw_text_query, _, _, selected_locale = get_search_query_from_webapp(
             sxng_request.preferences, sxng_request.form
         )
         search_obj = searx.search.SearchWithPlugins(search_query, sxng_request, sxng_request.user_plugins)
         result_container = search_obj.search()
+        _record_search_analytics(
+            search_query=search_query,
+            result_container=result_container,
+            started_at=analytics_started_at,
+            output_format=output_format,
+            http_status=200,
+        )
 
     except SearxParameterException as e:
         logger.exception('search error: SearxParameterException')
+        _record_search_analytics(
+            query=sxng_request.form.get('q', ''),
+            started_at=analytics_started_at,
+            status='error',
+            http_status=400,
+            error_type=type(e).__name__,
+            output_format=output_format,
+        )
         return index_error(output_format, e.message), 400
     except Exception as e:  # pylint: disable=broad-except
         logger.exception(e, exc_info=True)
+        _record_search_analytics(
+            query=sxng_request.form.get('q', ''),
+            started_at=analytics_started_at,
+            status='error',
+            http_status=500,
+            error_type=type(e).__name__,
+            output_format=output_format,
+        )
         return index_error(output_format, gettext('search error')), 500
 
     # 1. check if the result is a redirect for an external bang
@@ -1179,6 +1349,279 @@ def stats_errors():
     return jsonify(result)
 
 
+def _analytics_pagination_param(name: str, default: int, minimum: int = 1) -> int:
+    try:
+        value = int(sxng_request.args.get(name, default))
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, value)
+
+
+def _analytics_filters() -> tuple[date, date, str | None, str | None, int, int]:
+    start_date, end_date = _analytics_date_range()
+    engine = sxng_request.args.get('engine') or None
+    status = sxng_request.args.get('status') or None
+    page = _analytics_pagination_param('page', 1)
+    engine_page = _analytics_pagination_param('engine_page', 1)
+    return start_date, end_date, engine, status, page, engine_page
+
+
+@app.route('/admin/analytics', methods=['GET'])
+def admin_analytics():  # pylint: disable=too-many-locals
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+
+    service = analytics.get_analytics()
+    try:
+        start_date, end_date, engine_filter, status_filter, page, engine_page = _analytics_filters()
+    except ValueError as exc:
+        return Response(str(exc), status=400, mimetype='text/plain')
+
+    start_ms, end_ms = analytics.day_bounds_ms(start_date, end_date)
+    daily = service.daily_summary(start_date, end_date)
+    engine_sort = sxng_request.args.get('engine_sort', 'avg_response_ms')
+    engine_day_sort = sxng_request.args.get('engine_day_sort', 'day')
+    engine_summary = service.engine_summary(start_date, end_date, sort=engine_sort)
+    engine_daily_all = service.engine_daily(
+        start_date,
+        end_date,
+        engine=engine_filter,
+        sort=engine_day_sort,
+        limit=5_000,
+    )
+    engine_day_page_size = 50
+    engine_day_pages = max(1, (len(engine_daily_all) + engine_day_page_size - 1) // engine_day_page_size)
+    engine_page = min(engine_page, engine_day_pages)
+    engine_daily_rows = engine_daily_all[(engine_page - 1) * engine_day_page_size : engine_page * engine_day_page_size]
+    top_queries = service.top_queries(start_date, end_date)
+    logs, logs_total = service.search_logs(
+        start_ms,
+        end_ms,
+        page=page,
+        page_size=ADMIN_ANALYTICS_PAGE_SIZE,
+        engine=engine_filter,
+        status=status_filter,
+    )
+    logs_pages = max(1, (logs_total + ADMIN_ANALYTICS_PAGE_SIZE - 1) // ADMIN_ANALYTICS_PAGE_SIZE)
+
+    return render(
+        # fmt: off
+        'admin_analytics.html',
+        start=start_date.isoformat(),
+        end=end_date.isoformat(),
+        engine_filter=engine_filter or '',
+        status_filter=status_filter or '',
+        engine_sort=engine_sort,
+        engine_day_sort=engine_day_sort,
+        page=page,
+        logs_pages=logs_pages,
+        logs_total=logs_total,
+        logs=logs,
+        engine_page=engine_page,
+        engine_day_pages=engine_day_pages,
+        engine_daily_rows=engine_daily_rows,
+        engine_summary=engine_summary,
+        daily=daily['rows'],
+        daily_totals=daily['totals'],
+        top_queries=top_queries,
+        engine_names=service.engine_names(),
+        retention_days=service.config.retention_days,
+        analytics_status=service.status(),
+        # fmt: on
+    )
+
+
+@app.route('/admin/analytics/api/summary', methods=['GET'])
+def admin_analytics_api_summary():
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+    try:
+        start_date, end_date = _analytics_date_range()
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+
+    service = analytics.get_analytics()
+    daily = service.daily_summary(start_date, end_date)
+    return jsonify(
+        {
+            'range': {'start': start_date.isoformat(), 'end': end_date.isoformat()},
+            'retention_days': service.config.retention_days,
+            'daily': daily['rows'],
+            'totals': daily['totals'],
+            'engines': service.engine_summary(
+                start_date, end_date, sort=sxng_request.args.get('sort', 'avg_response_ms')
+            ),
+            'top_queries': service.top_queries(start_date, end_date, limit=50),
+            'status': service.status(),
+        }
+    )
+
+
+@app.route('/admin/analytics/api/logs', methods=['GET'])
+def admin_analytics_api_logs():
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+    try:
+        start_date, end_date = _analytics_date_range()
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+
+    page = _analytics_pagination_param('page', 1)
+    page_size = _analytics_pagination_param('page_size', ADMIN_ANALYTICS_PAGE_SIZE)
+    page_size = min(page_size, analytics.MAX_PAGE_SIZE)
+    start_ms, end_ms = analytics.day_bounds_ms(start_date, end_date)
+    items, total = analytics.get_analytics().search_logs(
+        start_ms,
+        end_ms,
+        page=page,
+        page_size=page_size,
+        engine=sxng_request.args.get('engine') or None,
+        status=sxng_request.args.get('status') or None,
+    )
+    return jsonify(
+        {
+            'range': {'start': start_date.isoformat(), 'end': end_date.isoformat()},
+            'items': items,
+            'total': total,
+            'page': page,
+            'page_size': page_size,
+        }
+    )
+
+
+@app.route('/admin/analytics/daily.csv', methods=['GET'])
+def admin_analytics_daily_csv():
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+    try:
+        start_date, end_date = _analytics_date_range()
+    except ValueError as exc:
+        return Response(str(exc), status=400, mimetype='text/plain')
+
+    daily = analytics.get_analytics().daily_summary(start_date, end_date)
+    columns = [
+        ('day', 'date'),
+        ('total_queries', 'total_queries'),
+        ('successful_queries', 'successful_queries'),
+        ('failed_queries', 'failed_queries'),
+        ('avg_search_duration_ms', 'avg_search_duration_ms'),
+        ('max_search_duration_ms', 'max_search_duration_ms'),
+        ('result_count', 'result_count'),
+        ('engine_calls', 'engine_calls'),
+        ('engine_failures', 'engine_failures'),
+    ]
+    data, disposition = analytics.csv_response(
+        daily['rows'], columns, f'searxng-analytics-daily-{start_date}-{end_date}.csv'
+    )
+    response = Response(data, mimetype='text/csv; charset=utf-8')
+    response.headers['Content-Disposition'] = disposition
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.route('/admin/analytics/engines.csv', methods=['GET'])
+def admin_analytics_engines_csv():
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+    try:
+        start_date, end_date = _analytics_date_range()
+    except ValueError as exc:
+        return Response(str(exc), status=400, mimetype='text/plain')
+
+    engine_filter = sxng_request.args.get('engine') or None
+    rows = analytics.get_analytics().engine_daily(
+        start_date,
+        end_date,
+        engine=engine_filter,
+        sort='day',
+        limit=20_000,
+    )
+    columns = [
+        ('day', 'date'),
+        ('engine', 'engine'),
+        ('call_count', 'call_count'),
+        ('success_count', 'success_count'),
+        ('failure_count', 'failure_count'),
+        ('avg_response_ms', 'avg_response_ms'),
+        ('max_response_ms', 'max_response_ms'),
+        ('avg_http_ms', 'avg_http_ms'),
+        ('failure_rate', 'failure_rate_percent'),
+        ('result_count', 'result_count'),
+    ]
+    data, disposition = analytics.csv_response(rows, columns, f'searxng-analytics-engines-{start_date}-{end_date}.csv')
+    response = Response(data, mimetype='text/csv; charset=utf-8')
+    response.headers['Content-Disposition'] = disposition
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.route('/admin/analytics/top-queries.csv', methods=['GET'])
+def admin_analytics_top_queries_csv():
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+    try:
+        start_date, end_date = _analytics_date_range()
+    except ValueError as exc:
+        return Response(str(exc), status=400, mimetype='text/plain')
+
+    rows = analytics.get_analytics().top_queries(start_date, end_date, limit=1_000)
+    columns = [
+        ('query_masked', 'masked_query'),
+        ('query_count', 'query_count'),
+        ('first_seen_utc', 'first_seen_utc'),
+        ('last_seen_utc', 'last_seen_utc'),
+        ('avg_search_duration_ms', 'avg_search_duration_ms'),
+    ]
+    data, disposition = analytics.csv_response(
+        rows, columns, f'searxng-analytics-top-queries-{start_date}-{end_date}.csv'
+    )
+    response = Response(data, mimetype='text/csv; charset=utf-8')
+    response.headers['Content-Disposition'] = disposition
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.route('/admin/analytics/logs.csv', methods=['GET'])
+def admin_analytics_logs_csv():
+    if not _admin_analytics_authorized():
+        return _admin_analytics_unauthorized()
+    try:
+        start_date, end_date = _analytics_date_range()
+    except ValueError as exc:
+        return Response(str(exc), status=400, mimetype='text/plain')
+
+    start_ms, end_ms = analytics.day_bounds_ms(start_date, end_date)
+    rows = analytics.get_analytics().iter_search_logs(
+        start_ms,
+        end_ms,
+        engine=sxng_request.args.get('engine') or None,
+        status=sxng_request.args.get('status') or None,
+    )
+    columns = [
+        ('timestamp_utc', 'timestamp_utc'),
+        ('day', 'date_utc'),
+        ('query_masked', 'masked_query'),
+        ('query_length', 'query_length'),
+        ('token_count', 'token_count'),
+        ('language', 'language'),
+        ('categories', 'categories'),
+        ('output_format', 'output_format'),
+        ('page', 'page'),
+        ('status', 'status'),
+        ('http_status', 'http_status'),
+        ('error_type', 'error_type'),
+        ('duration_ms', 'search_duration_ms'),
+        ('result_count', 'result_count'),
+        ('engine_count', 'engine_calls'),
+        ('failed_engine_count', 'failed_engine_calls'),
+    ]
+    stream, disposition = analytics.csv_stream(rows, columns, f'searxng-analytics-logs-{start_date}-{end_date}.csv')
+    response = Response(stream, mimetype='text/csv; charset=utf-8')
+    response.headers['Content-Disposition'] = disposition
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/metrics')
 def stats_open_metrics():
     password = settings['general'].get("open_metrics")
@@ -1204,6 +1647,7 @@ def robots():
         """User-agent: *
 Allow: /info/en/about
 Disallow: /stats
+Disallow: /admin/
 Disallow: /image
 Disallow: /preferences
 Disallow: /*?*q=*
@@ -1408,6 +1852,9 @@ def init():
     searx.search.initialize(check_network=True, enable_metrics=metrics)
 
     limiter.initialize(app, settings)
+
+    # Start the asynchronous analytics writer after configuration is loaded.
+    analytics.get_analytics().start()
 
 
 def static_headers(headers: Headers, _path: str, _url: str) -> None:

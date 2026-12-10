@@ -1,0 +1,352 @@
+{% extends "simple/page_with_header.html" %}
+
+{% block title %}{{ _('Admin analytics') }} — {% endblock %}
+
+{% block head %}
+<style>
+.admin-analytics { color: #1f2933; }
+.admin-analytics .aa-toolbar,
+.admin-analytics .aa-filters,
+.admin-analytics .aa-exports,
+.admin-analytics .aa-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+.admin-analytics .aa-toolbar { justify-content: space-between; margin-bottom: 1rem; }
+.admin-analytics .aa-filters {
+  padding: 0.9rem;
+  border: 1px solid #d8dee4;
+  border-radius: 10px;
+  background: #f8fafc;
+  margin-bottom: 1rem;
+}
+.admin-analytics label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.82rem; font-weight: 600; }
+.admin-analytics input, .admin-analytics select, .admin-analytics button, .admin-analytics .aa-button {
+  min-height: 2.1rem;
+  border: 1px solid #b8c2cc;
+  border-radius: 7px;
+  padding: 0.35rem 0.6rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.admin-analytics button, .admin-analytics .aa-button { cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.admin-analytics button.primary, .admin-analytics .aa-button.primary { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+.admin-analytics .aa-exports { margin: 0 0 1.25rem; }
+.admin-analytics .aa-exports .aa-button { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; font-size: 0.88rem; }
+.admin-analytics .aa-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
+.admin-analytics .aa-card { border: 1px solid #d8dee4; border-radius: 12px; padding: 0.9rem 1rem; background: #fff; }
+.admin-analytics .aa-card .value { display: block; font-size: 1.65rem; font-weight: 750; line-height: 1.15; }
+.admin-analytics .aa-card .label { display: block; margin-top: 0.25rem; color: #52606d; font-size: 0.82rem; }
+.admin-analytics h2 { margin: 1.6rem 0 0.65rem; font-size: 1.25rem; }
+.admin-analytics .aa-table-wrap { overflow-x: auto; border: 1px solid #d8dee4; border-radius: 10px; margin-bottom: 1rem; }
+.admin-analytics table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: #fff; }
+.admin-analytics th, .admin-analytics td { padding: 0.55rem 0.65rem; border-bottom: 1px solid #e5e7eb; text-align: left; white-space: nowrap; }
+.admin-analytics th { background: #f1f5f9; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.admin-analytics tr:last-child td { border-bottom: 0; }
+.admin-analytics th a { color: inherit; text-decoration: none; }
+.admin-analytics th a:hover { text-decoration: underline; }
+.admin-analytics code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f1f5f9; padding: 0.12rem 0.35rem; border-radius: 5px; }
+.admin-analytics .aa-muted { color: #64748b; font-size: 0.84rem; }
+.admin-analytics .aa-bad { color: #b91c1c; font-weight: 700; }
+.admin-analytics .aa-warn { color: #b45309; font-weight: 700; }
+.admin-analytics .aa-ok { color: #15803d; font-weight: 700; }
+.admin-analytics .aa-pagination { justify-content: center; margin: 0.75rem 0 1.5rem; font-size: 0.9rem; }
+.admin-analytics .aa-pagination a { border: 1px solid #cbd5e1; border-radius: 7px; padding: 0.35rem 0.7rem; text-decoration: none; }
+.admin-analytics .aa-note { border-left: 4px solid #2563eb; background: #eff6ff; padding: 0.75rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0; font-size: 0.9rem; }
+html.theme-dark .admin-analytics, html.theme-black .admin-analytics { color: #e5e7eb; }
+html.theme-dark .admin-analytics .aa-filters,
+html.theme-dark .admin-analytics .aa-card,
+html.theme-dark .admin-analytics table,
+html.theme-black .admin-analytics .aa-filters,
+html.theme-black .admin-analytics .aa-card,
+html.theme-black .admin-analytics table { background: #1b1f27; border-color: #303744; }
+html.theme-dark .admin-analytics input,
+html.theme-dark .admin-analytics select,
+html.theme-dark .admin-analytics button,
+html.theme-dark .admin-analytics .aa-button,
+html.theme-black .admin-analytics input,
+html.theme-black .admin-analytics select,
+html.theme-black .admin-analytics button,
+html.theme-black .admin-analytics .aa-button { background: #11141a; border-color: #3b4352; color: #e5e7eb; }
+html.theme-dark .admin-analytics th, html.theme-black .admin-analytics th { background: #222834; }
+html.theme-dark .admin-analytics th, html.theme-dark .admin-analytics td,
+html.theme-black .admin-analytics th, html.theme-black .admin-analytics td { border-color: #303744; }
+html.theme-dark .admin-analytics code, html.theme-black .admin-analytics code { background: #222834; }
+@media (prefers-color-scheme: dark) {
+  html.theme-auto .admin-analytics { color: #e5e7eb; }
+  html.theme-auto .admin-analytics .aa-filters,
+  html.theme-auto .admin-analytics .aa-card,
+  html.theme-auto .admin-analytics table { background: #1b1f27; border-color: #303744; }
+  html.theme-auto .admin-analytics input,
+  html.theme-auto .admin-analytics select,
+  html.theme-auto .admin-analytics button,
+  html.theme-auto .admin-analytics .aa-button { background: #11141a; border-color: #3b4352; color: #e5e7eb; }
+  html.theme-auto .admin-analytics th { background: #222834; }
+  html.theme-auto .admin-analytics th, html.theme-auto .admin-analytics td { border-color: #303744; }
+  html.theme-auto .admin-analytics code { background: #222834; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="admin-analytics" aria-labelledby="admin-analytics-title">
+  <div class="aa-toolbar">
+    <div>
+      <h1 id="admin-analytics-title">{{ _('Administrator analytics') }}</h1>
+      <p class="aa-muted">
+        {{ _('Daily query and engine metrics. Query text is masked and only aggregate query groups are stored.') }}
+      </p>
+    </div>
+    <p class="aa-muted">
+      {{ _('Retention') }}: {{ retention_days }} {{ _('days') }} ·
+      {{ _('Queue') }}: {{ analytics_status.queue_depth }} ·
+      {{ _('Dropped') }}: {{ analytics_status.dropped_records }}
+    </p>
+  </div>
+
+  <form class="aa-filters" method="get" action="{{ url_for('admin_analytics') }}">
+    <label>{{ _('Start date (UTC)') }}
+      <input type="date" name="start" value="{{ start }}" required>
+    </label>
+    <label>{{ _('End date (UTC)') }}
+      <input type="date" name="end" value="{{ end }}" required>
+    </label>
+    <label>{{ _('Engine') }}
+      <select name="engine">
+        <option value="">{{ _('All engines') }}</option>
+        {% for engine_name in engine_names %}
+          <option value="{{ engine_name }}" {% if engine_filter == engine_name %}selected{% endif %}>{{ engine_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ _('Request status') }}
+      <select name="status">
+        <option value="">{{ _('All') }}</option>
+        <option value="success" {% if status_filter == 'success' %}selected{% endif %}>{{ _('Success') }}</option>
+        <option value="error" {% if status_filter == 'error' %}selected{% endif %}>{{ _('Failed request') }}</option>
+      </select>
+    </label>
+    <input type="hidden" name="engine_sort" value="{{ engine_sort }}">
+    <input type="hidden" name="engine_day_sort" value="{{ engine_day_sort }}">
+    <button class="primary" type="submit">{{ _('Apply filters') }}</button>
+    <a class="aa-button" href="{{ url_for('admin_analytics') }}">{{ _('Reset') }}</a>
+  </form>
+
+  <div class="aa-exports" aria-label="{{ _('CSV exports') }}">
+    <a class="aa-button" href="{{ url_for('admin_analytics_daily_csv', start=start, end=end) }}">{{ _('Export daily CSV') }}</a>
+    <a class="aa-button" href="{{ url_for('admin_analytics_engines_csv', start=start, end=end, engine=engine_filter or None) }}">{{ _('Export engine CSV') }}</a>
+    <a class="aa-button" href="{{ url_for('admin_analytics_top_queries_csv', start=start, end=end) }}">{{ _('Export top masked queries CSV') }}</a>
+    <a class="aa-button" href="{{ url_for('admin_analytics_logs_csv', start=start, end=end, engine=engine_filter or None, status=status_filter or None) }}">{{ _('Export log CSV') }}</a>
+    <a class="aa-button" href="{{ url_for('admin_analytics_api_summary', start=start, end=end) }}">JSON summary</a>
+  </div>
+
+  <div class="aa-cards">
+    <div class="aa-card"><span class="value">{{ daily_totals.total_queries or 0 }}</span><span class="label">{{ _('Total queries') }}</span></div>
+    <div class="aa-card"><span class="value aa-ok">{{ daily_totals.successful_queries or 0 }}</span><span class="label">{{ _('Successful requests') }}</span></div>
+    <div class="aa-card"><span class="value aa-bad">{{ daily_totals.failed_queries or 0 }}</span><span class="label">{{ _('Failed requests') }}</span></div>
+    <div class="aa-card"><span class="value">{{ daily_totals.engine_calls or 0 }}</span><span class="label">{{ _('Engine calls') }}</span></div>
+    <div class="aa-card"><span class="value aa-bad">{{ daily_totals.engine_failures or 0 }}</span><span class="label">{{ _('Engine failures') }}</span></div>
+    <div class="aa-card"><span class="value">{{ '%.1f'|format(daily_totals.avg_daily_search_ms or 0) }} ms</span><span class="label">{{ _('Avg daily search latency') }}</span></div>
+  </div>
+
+  <div class="aa-note">
+    {{ _('The dashboard identifies slow engines by average engine time and busy engines by call count. Query rows contain only masked labels, lengths and aggregate dimensions; no raw query, IP address, cookie or user identifier is stored.') }}
+  </div>
+
+  <h2>{{ _('Daily query volume') }}</h2>
+  <div class="aa-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ _('Date (UTC)') }}</th>
+          <th scope="col">{{ _('Queries') }}</th>
+          <th scope="col">{{ _('Success') }}</th>
+          <th scope="col">{{ _('Failed') }}</th>
+          <th scope="col">{{ _('Avg search') }}</th>
+          <th scope="col">{{ _('Max search') }}</th>
+          <th scope="col">{{ _('Engine calls') }}</th>
+          <th scope="col">{{ _('Engine failures') }}</th>
+          <th scope="col">{{ _('Results') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in daily %}
+        <tr>
+          <td><code>{{ row.day }}</code></td>
+          <td><strong>{{ row.total_queries }}</strong></td>
+          <td class="aa-ok">{{ row.successful_queries }}</td>
+          <td class="{{ 'aa-bad' if row.failed_queries else '' }}">{{ row.failed_queries }}</td>
+          <td>{{ '%.1f'|format(row.avg_search_duration_ms or 0) }} ms</td>
+          <td>{{ '%.1f'|format(row.max_search_duration_ms or 0) }} ms</td>
+          <td>{{ row.engine_calls }}</td>
+          <td class="{{ 'aa-bad' if row.engine_failures else '' }}">{{ row.engine_failures }}</td>
+          <td>{{ row.result_count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="aa-muted">{{ _('No analytics data in this date range yet.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>{{ _('Engine ranking for the selected range') }}</h2>
+  <div class="aa-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ _('Engine') }}</th>
+          <th scope="col"><a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort='call_count', engine_day_sort=engine_day_sort) }}">{{ _('Calls') }}</a></th>
+          <th scope="col">{{ _('Success') }}</th>
+          <th scope="col"><a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort='failure_count', engine_day_sort=engine_day_sort) }}">{{ _('Failures') }}</a></th>
+          <th scope="col"><a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort='avg_response_ms', engine_day_sort=engine_day_sort) }}">{{ _('Avg response') }}</a></th>
+          <th scope="col">{{ _('Max response') }}</th>
+          <th scope="col">{{ _('Avg HTTP') }}</th>
+          <th scope="col">{{ _('Failure rate') }}</th>
+          <th scope="col">{{ _('Results') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in engine_summary %}
+        <tr>
+          <td><a href="{{ url_for('admin_analytics', start=start, end=end, engine=row.engine, status=status_filter or None, engine_sort=engine_sort, engine_day_sort=engine_day_sort) }}">{{ row.engine }}</a></td>
+          <td><strong>{{ row.call_count }}</strong></td>
+          <td class="aa-ok">{{ row.success_count }}</td>
+          <td class="{{ 'aa-bad' if row.failure_count else '' }}">{{ row.failure_count }}</td>
+          <td class="{{ 'aa-warn' if row.avg_response_ms >= 1000 else '' }}">{{ '%.1f'|format(row.avg_response_ms or 0) }} ms</td>
+          <td>{{ '%.1f'|format(row.max_response_ms or 0) }} ms</td>
+          <td>{{ '%.1f'|format(row.avg_http_ms or 0) }} ms</td>
+          <td class="{{ 'aa-bad' if row.failure_rate >= 10 else ('aa-warn' if row.failure_rate > 0 else 'aa-ok') }}">{{ '%.2f'|format(row.failure_rate or 0) }}%</td>
+          <td>{{ row.result_count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="aa-muted">{{ _('No engine calls recorded in this range.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>{{ _('Engine metrics by day') }}</h2>
+  <div class="aa-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ _('Date') }}</th>
+          <th scope="col">{{ _('Engine') }}</th>
+          <th scope="col"><a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort=engine_sort, engine_day_sort='call_count', engine_page=1) }}">{{ _('Calls') }}</a></th>
+          <th scope="col">{{ _('Success') }}</th>
+          <th scope="col"><a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort=engine_sort, engine_day_sort='failure_count', engine_page=1) }}">{{ _('Failures') }}</a></th>
+          <th scope="col"><a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort=engine_sort, engine_day_sort='avg_response_ms', engine_page=1) }}">{{ _('Avg response') }}</a></th>
+          <th scope="col">{{ _('Max') }}</th>
+          <th scope="col">{{ _('Failure rate') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in engine_daily_rows %}
+        <tr>
+          <td><code>{{ row.day }}</code></td>
+          <td>{{ row.engine }}</td>
+          <td>{{ row.call_count }}</td>
+          <td class="aa-ok">{{ row.success_count }}</td>
+          <td class="{{ 'aa-bad' if row.failure_count else '' }}">{{ row.failure_count }}</td>
+          <td>{{ '%.1f'|format(row.avg_response_ms or 0) }} ms</td>
+          <td>{{ '%.1f'|format(row.max_response_ms or 0) }} ms</td>
+          <td>{{ '%.2f'|format(row.failure_rate or 0) }}%</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="aa-muted">{{ _('No daily engine rows for the selected filters.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="aa-pagination" aria-label="{{ _('Engine day pagination') }}">
+    {% if engine_page > 1 %}
+      <a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort=engine_sort, engine_day_sort=engine_day_sort, engine_page=engine_page - 1, page=page) }}">{{ _('Previous') }}</a>
+    {% endif %}
+    <span>{{ _('Engine page') }} {{ engine_page }} / {{ engine_day_pages }}</span>
+    {% if engine_page < engine_day_pages %}
+      <a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, engine_sort=engine_sort, engine_day_sort=engine_day_sort, engine_page=engine_page + 1, page=page) }}">{{ _('Next') }}</a>
+    {% endif %}
+  </nav>
+
+  <h2>{{ _('Most frequent masked query groups') }}</h2>
+  <div class="aa-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ _('Masked query') }}</th>
+          <th scope="col">{{ _('Count') }}</th>
+          <th scope="col">{{ _('First seen (UTC)') }}</th>
+          <th scope="col">{{ _('Last seen (UTC)') }}</th>
+          <th scope="col">{{ _('Avg search') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in top_queries %}
+        <tr>
+          <td><code>{{ row.query_masked or '•' }}</code></td>
+          <td><strong>{{ row.query_count }}</strong></td>
+          <td class="aa-muted">{{ row.first_seen_utc }}</td>
+          <td class="aa-muted">{{ row.last_seen_utc }}</td>
+          <td>{{ '%.1f'|format(row.avg_search_duration_ms or 0) }} ms</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="aa-muted">{{ _('No aggregated query groups in this range.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>{{ _('Query logs by time range') }}</h2>
+  <p class="aa-muted">{{ _('Each row is one search request. Query terms are masked before storage; no raw query is displayed or exported.') }}</p>
+  <div class="aa-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ _('Time (UTC)') }}</th>
+          <th scope="col">{{ _('Masked query') }}</th>
+          <th scope="col">{{ _('Length/tokens') }}</th>
+          <th scope="col">{{ _('Language') }}</th>
+          <th scope="col">{{ _('Categories') }}</th>
+          <th scope="col">{{ _('Format') }}</th>
+          <th scope="col">{{ _('Status') }}</th>
+          <th scope="col">{{ _('Duration') }}</th>
+          <th scope="col">{{ _('Results') }}</th>
+          <th scope="col">{{ _('Engines') }}</th>
+          <th scope="col">{{ _('Error') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="aa-muted">{{ log.timestamp_utc }}</td>
+          <td><code>{{ log.query_masked or '•' }}</code></td>
+          <td>{{ log.query_length }} / {{ log.token_count }}</td>
+          <td>{{ log.language or '—' }}</td>
+          <td>{{ log.categories or '—' }}</td>
+          <td>{{ log.output_format }}</td>
+          <td class="{{ 'aa-bad' if log.status == 'error' else 'aa-ok' }}">{{ log.status }} ({{ log.http_status }})</td>
+          <td>{{ '%.1f'|format(log.duration_ms or 0) }} ms</td>
+          <td>{{ log.result_count }}</td>
+          <td>{{ log.engine_count }} / <span class="{{ 'aa-bad' if log.failed_engine_count else '' }}">{{ log.failed_engine_count }} failed</span></td>
+          <td class="aa-muted">{{ log.error_type or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="aa-muted">{{ _('No query logs match the selected time range and filters.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="aa-pagination" aria-label="{{ _('Log pagination') }}">
+    {% if page > 1 %}
+      <a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, page=page - 1, engine_page=engine_page, engine_sort=engine_sort, engine_day_sort=engine_day_sort) }}">{{ _('Previous') }}</a>
+    {% endif %}
+    <span>{{ _('Page') }} {{ page }} / {{ logs_pages }} · {{ logs_total }} {{ _('records') }}</span>
+    {% if page < logs_pages %}
+      <a href="{{ url_for('admin_analytics', start=start, end=end, engine=engine_filter or None, status=status_filter or None, page=page + 1, engine_page=engine_page, engine_sort=engine_sort, engine_day_sort=engine_day_sort) }}">{{ _('Next') }}</a>
+    {% endif %}
+  </nav>
+</section>
+{% endblock %}

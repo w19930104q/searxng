@@ -22,6 +22,7 @@ searx_dir = abspath(dirname(__file__))
 
 logger = logging.getLogger('searx')
 OUTPUT_FORMATS = ['html', 'csv', 'json', 'rss']
+ANALYTICS_RETENTION_DAYS = 30
 SXNG_LOCALE_TAGS = ['all', 'auto'] + list(l[0] for l in sxng_locales)
 SIMPLE_STYLE = ('auto', 'light', 'dark', 'black')
 CATEGORIES_AS_TABS: dict[str, dict[str, t.Any]] = {
@@ -189,6 +190,16 @@ SCHEMA: dict[str, t.Any] = {
         'donation_url': SettingsValue((bool, str), "https://docs.searxng.org/donate.html"),
         'enable_metrics': SettingsValue(bool, True),
         'open_metrics': SettingsValue(str, ''),
+    },
+    'analytics': {
+        'enabled': SettingsValue(bool, True),
+        'db_path': SettingsValue(str, '', environ_name='SEARXNG_ANALYTICS_DB'),
+        'retention_days': SettingsValue(int, ANALYTICS_RETENTION_DAYS),
+        'queue_size': SettingsValue(int, 10_000),
+        'batch_size': SettingsValue(int, 100),
+        'flush_interval_seconds': SettingsValue(numbers.Real, 0.25),
+        'admin_token': SettingsValue(str, ''),
+        'digest_key': SettingsValue(str, ''),
     },
     'brand': SettingsBrand,
     'search': {
