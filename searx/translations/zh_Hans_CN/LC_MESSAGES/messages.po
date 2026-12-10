@@ -1879,6 +1879,23 @@ msgstr "显示视频"
 msgid "hide video"
 msgstr "隐藏视频"
 
+#: searx/templates/simple/elements/cluster_sources.html:8
+msgid "Same article from multiple sources"
+msgstr "同一篇文章的多个来源"
+
+#: searx/templates/simple/elements/cluster_sources.html:9
+#, python-brace-format
+msgid "{count} additional sources"
+msgstr "另有 {count} 个来源"
+
+#: searx/templates/simple/elements/cluster_sources.html:12
+msgid "Show all sources"
+msgstr "查看全部来源"
+
+#: searx/templates/simple/elements/cluster_sources.html:13
+msgid "Hide sources"
+msgstr "收起来源"
+
 #~ msgid "Engine time (sec)"
 #~ msgstr "搜索引擎时间（秒）"
 

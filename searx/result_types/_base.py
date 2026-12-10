@@ -437,6 +437,13 @@ class MainResult(Result):  # pylint: disable=missing-class-docstring
     positions: list[int] = []
     score: float = 0
     category: str = ""
+    cluster: dict[str, t.Any] | None = None
+    """Folding metadata for same-article sources grouped after result merging.
+
+    The field is ``None`` for ordinary singleton results.  A clustered
+    representative contains the cluster id, source count and serializable
+    source summaries used by the HTML/JSON presentation layer.
+    """
 
     def __hash__(self) -> int:
         """Ordinary url-results are equal if their values for

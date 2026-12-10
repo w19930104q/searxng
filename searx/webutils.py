@@ -160,6 +160,9 @@ class JSONEncoder(json.JSONEncoder):  # pylint: disable=missing-class-docstring
 
 def get_json_response(sq: "SearchQuery", rc: "ResultContainer") -> str:
     """Returns the JSON string of the results to a query (``application/json``)"""
+    cluster_stats = getattr(rc, "cluster_stats", {})
+    if not isinstance(cluster_stats, dict):
+        cluster_stats = {}
     data = {
         'query': sq.query,
         'results': [_.as_dict() for _ in rc.get_ordered_results()],
@@ -168,6 +171,7 @@ def get_json_response(sq: "SearchQuery", rc: "ResultContainer") -> str:
         'infoboxes': rc.infoboxes,
         'suggestions': list(rc.suggestions),
         'unresponsive_engines': get_translated_errors(rc.unresponsive_engines),
+        'cluster_stats': cluster_stats,
     }
     response = json.dumps(data, cls=JSONEncoder)
     return response

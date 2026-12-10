@@ -138,6 +138,82 @@ class ViewsTestCase(SearxTestCase):  # pylint: disable=too-many-public-methods
         self.assertEqual(result_dict['results'][0]['content'], 'first test content')
         self.assertEqual(result_dict['results'][0]['url'], 'http://first.test.xyz')
 
+    def test_search_clustered_result_html_and_json(self):
+        primary = MainResult(
+            title="Same article headline",
+            url="https://primary.example.com/article",
+            content="The same article body is returned by several sources.",
+            engine="google",
+        )
+        primary.normalize_result_fields()
+        primary.cluster = {
+            "id": "cluster-0000",
+            "size": 2,
+            "source_count": 2,
+            "engine_count": 2,
+            "additional_count": 1,
+            "confidence": 0.98,
+            "sources": [
+                {
+                    "title": "Same article headline",
+                    "url": primary.url,
+                    "host": "primary.example.com",
+                    "engine": "google",
+                    "engines": ["google"],
+                    "content": primary.content,
+                    "published_date": "",
+                },
+                {
+                    "title": "Same article headline - repost site",
+                    "url": "https://repost.example.com/article",
+                    "host": "repost.example.com",
+                    "engine": "bing",
+                    "engines": ["bing"],
+                    "content": "The same article body is returned by several sources.",
+                    "published_date": "",
+                },
+            ],
+        }
+        clustered_results = [primary]
+
+        def cluster_search_mock(search_self, *args):  # pylint: disable=unused-argument
+            search_self.result_container = Mock(
+                get_ordered_results=lambda: clustered_results,
+                answers={},
+                corrections=set(),
+                suggestions=set(),
+                infoboxes=[],
+                unresponsive_engines=set(),
+                results=clustered_results,
+                get_timings=lambda: [],
+                redirect_url=None,
+                engine_data={},
+                cluster_stats={"raw_results": 2, "folded_results": 1, "duplicate_groups": 1},
+            )
+            search_self.search_query.locale = babel.Locale.parse("en-US", sep='-')
+
+        self.setattr4test(searx.search.Search, 'search', cluster_search_mock)
+
+        html_result = self.client.post('/search', data={'q': 'qxq-unique'})
+        self.assertEqual(html_result.status_code, 200)
+        html = html_result.data.decode()
+        self.assertIn('class="cluster-details"', html)
+        self.assertIn('Same article from multiple sources', html)
+        self.assertIn('Show all sources', html)
+        self.assertIn('https://repost.example.com/article', html)
+        self.assertIn('cluster.css', html)
+
+        json_result = self.client.post('/search', data={'q': 'qxq-unique', 'format': 'json'})
+        self.assertEqual(json_result.status_code, 200)
+        result_dict = json.loads(json_result.data.decode())
+        self.assertEqual(len(result_dict['results']), 1)
+        cluster = result_dict['results'][0]['cluster']
+        self.assertEqual(cluster['source_count'], 2)
+        self.assertEqual(cluster['additional_count'], 1)
+        self.assertEqual(cluster['sources'][1]['url'], 'https://repost.example.com/article')
+        self.assertEqual(result_dict['cluster_stats']['folded_results'], 1)
+        self.assertEqual(result_dict['cluster_stats']['duplicate_groups'], 1)
+
     def test_index_csv(self):
         result = self.client.post('/', data={'q': 'test', 'format': 'csv'})
         self.assertEqual(result.status_code, 308)

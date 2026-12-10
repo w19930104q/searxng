@@ -6,12 +6,14 @@ import typing as t
 import warnings
 from collections import defaultdict
 from threading import RLock
+from timeit import default_timer
 
 from searx import logger as log
 import searx.engines
 from searx.metrics import histogram_observe, counter_add
 from searx.result_types import Result, LegacyResult, MainResult
 from searx.result_types.answer import AnswerSet, BaseAnswer
+from searx.result_clustering import cluster_results, cluster_metadata
 
 
 def calculate_score(
@@ -78,6 +80,13 @@ class ResultContainer:
         self.on_result: t.Callable[[Result | LegacyResult], bool] = lambda _: True
         self._lock: RLock = RLock()
         self._main_results_sorted: list[MainResult | LegacyResult] = None  # type: ignore
+        self.cluster_stats: dict[str, int | float] = {
+            "raw_results": 0,
+            "folded_results": 0,
+            "duplicate_groups": 0,
+            "clustered_members": 0,
+            "clustering_ms": 0.0,
+        }
 
     def extend(
         self, engine_name: str | None, results: list[Result | LegacyResult]
@@ -200,8 +209,18 @@ class ResultContainer:
         if self._main_results_sorted:
             return self._main_results_sorted
 
-        # first pass, sort results by "score" (descanding)
+        # first pass, sort results by "score" (descending)
         results = sorted(self.main_results_map.values(), key=lambda x: x.score, reverse=True)
+
+        # Assign categories before article clustering so the matcher can stay
+        # focused on ordinary text results; template is checked inside the
+        # clustering module.
+        for res in results:
+            engine = searx.engines.engines.get(res.engine or "")
+            if engine:
+                res.category = engine.categories[0] if len(engine.categories) > 0 else ""
+
+        results = self._cluster_main_results(results)
 
         # pass 2 : group results by category and template
         gresults: list[MainResult | LegacyResult] = []
@@ -247,6 +266,56 @@ class ResultContainer:
 
         self._main_results_sorted = gresults
         return self._main_results_sorted
+
+    def _cluster_main_results(self, results: list[MainResult | LegacyResult]) -> list[MainResult | LegacyResult]:
+        """Fold high-confidence same-article reposts into one representative."""
+        self.cluster_stats["raw_results"] = len(results)
+        if len(results) < 2:
+            self.cluster_stats["folded_results"] = len(results)
+            return results
+
+        clustering_enabled = bool(searx.get_setting("search.cluster_duplicates", True))
+
+        if not clustering_enabled:
+            self.cluster_stats["folded_results"] = len(results)
+            return results
+
+        started = default_timer()
+        clusters = cluster_results(results)
+        folded: list[MainResult | LegacyResult] = []
+        duplicate_groups = 0
+        clustered_members = 0
+
+        for cluster in clusters:
+            representative = cluster.representative
+            if cluster.member_count > 1:
+                duplicate_groups += 1
+                clustered_members += cluster.member_count
+                cluster_info = cluster_metadata(cluster)
+                if isinstance(representative, dict):
+                    representative["cluster"] = cluster_info
+                else:
+                    representative.cluster = cluster_info
+            folded.append(representative)
+
+        elapsed_ms = (default_timer() - started) * 1000
+        self.cluster_stats.update(
+            {
+                "folded_results": len(folded),
+                "duplicate_groups": duplicate_groups,
+                "clustered_members": clustered_members,
+                "clustering_ms": round(elapsed_ms, 3),
+            }
+        )
+        log.debug(
+            "clustered main results: raw=%s folded=%s groups=%s members=%s in %.2f ms",
+            len(results),
+            len(folded),
+            duplicate_groups,
+            clustered_members,
+            elapsed_ms,
+        )
+        return folded
 
     def add_unresponsive_engine(self, engine_name: str, error_type: str, suspended: bool = False):
         with self._lock:

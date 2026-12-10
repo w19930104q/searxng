@@ -725,6 +725,13 @@ def search():
                 result['content'] = highlight_content(escape(result['content'][:1024]), search_query.query)
             if 'title' in result and result['title']:
                 result['title'] = highlight_content(escape(result['title'] or ''), search_query.query)
+            cluster_info = result['cluster'] if 'cluster' in result else None
+            if isinstance(cluster_info, dict):
+                for source in cluster_info.get('sources', []):
+                    if source.get('title'):
+                        source['title'] = highlight_content(escape(str(source['title'])[:1024]), search_query.query)
+                    if source.get('content'):
+                        source['content'] = highlight_content(escape(str(source['content'])[:1024]), search_query.query)
 
         # set result['open_group'] = True when the template changes from the previous result
         # set result['close_group'] = True when the template changes on the next result
@@ -769,6 +776,9 @@ def search():
     engine_timings = sorted(result_container.get_timings(), reverse=True, key=lambda e: e.total)
     max_response_time = engine_timings[0].total if engine_timings else None
     engine_timings_pairs = [(timing.engine, timing.total) for timing in engine_timings]
+    cluster_stats = getattr(result_container, 'cluster_stats', {})
+    if not isinstance(cluster_stats, dict):
+        cluster_stats = {}
 
     # search_query.lang contains the user choice (all, auto, en, ...)
     # when the user choice is "auto", search.search_query.lang contains the detected language
@@ -778,6 +788,7 @@ def search():
         'results.html',
         results = results,
         q=sxng_request.form['q'],
+        cluster_stats=cluster_stats,
         selected_categories = search_query.categories,
         pageno = search_query.pageno,
         time_range = search_query.time_range or '',

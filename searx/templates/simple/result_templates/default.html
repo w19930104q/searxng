@@ -15,6 +15,7 @@
   </p>
 {% endif -%}
 {{- result_sub_footer(result) -}}
+{% include 'simple/elements/cluster_sources.html' %}
 {% if result.iframe_src -%}
 <div id="result-media-{{ index }}" class="embedded-content invisible">
   {{ iframe(result.iframe_src) }}

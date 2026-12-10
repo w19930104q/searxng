@@ -1,0 +1,34 @@
+{% from 'simple/icons.html' import icon_small %}
+{% if result.cluster and result.cluster.size > 1 %}
+<div class="cluster-group" data-cluster-id="{{ result.cluster.id }}">
+  <details class="cluster-details">
+    <summary class="cluster-summary">
+      <span class="cluster-count-badge" aria-hidden="true">{{ result.cluster.source_count }}</span>
+      <span class="cluster-summary-text">
+        <span class="cluster-summary-title">{{ _('Same article from multiple sources') }}</span>
+        <span class="cluster-more-count">{{ _('{count} additional sources')|format(count=result.cluster.additional_count) }}</span>
+      </span>
+      <span class="cluster-toggle-label">
+        <span class="cluster-show-label">{{ _('Show all sources') }}</span>
+        <span class="cluster-hide-label">{{ _('Hide sources') }}</span>
+      </span>
+      <span class="cluster-chevron" aria-hidden="true">{{ icon_small('navigate-down') }}</span>
+    </summary>
+    <ul class="cluster-source-list">
+      {% for source in result.cluster.sources[1:] %}
+      <li class="cluster-source">
+        <a class="cluster-source-link" href="{{ source.url }}"
+           {% if results_on_new_tab %}target="_blank" rel="noopener noreferrer"{% else %}rel="noreferrer"{% endif %}>
+          <span class="cluster-source-meta">
+            <span class="cluster-source-host">{{ source.host or source.engine or source.url }}</span>
+            {% if source.engine %}<span class="cluster-source-engine">{{ source.engine }}</span>{% endif %}
+          </span>
+          <span class="cluster-source-title">{{ source.title|safe }}</span>
+          {% if source.content %}<span class="cluster-source-content">{{ source.content|safe }}</span>{% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+</div>
+{% endif %}
